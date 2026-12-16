@@ -15,12 +15,12 @@ Internet
   → PostgreSQL, port 5432
 ```
 
-| Élément            | Valeur                                       |
-| ------------------ | -------------------------------------------- |
-| URL publique       | `http://<IP_DU_SERVEUR>:8132`                |
-| Dossier sur le VPS | `~/apps/Based-repo-for-deploiement-on-vps`   |
-| Conteneurs         | `nginx`, `api`, `db`, `adminer`              |
-| Configuration web  | `/etc/nginx/sites-available/default`         |
+| Élément            | Valeur                                     |
+| ------------------ | ------------------------------------------ |
+| URL publique       | `http://<IP_DU_SERVEUR>:8132`              |
+| Dossier sur le VPS | `~/apps/Based-repo-for-deploiement-on-vps` |
+| Conteneurs         | `nginx`, `api`, `db`, `adminer`            |
+| Configuration web  | `/etc/nginx/sites-available/default`       |
 
 ## 2. Préparation du serveur
 
@@ -138,12 +138,12 @@ Résultat : `200 OK`, cette fois en passant par le Nginx de la VM.
 
 ## 7. Vérifications depuis l'extérieur
 
-| Test                       | Résultat                |
-| -------------------------- | ----------------------- |
-| `GET /categories`          | 200, les 4 catégories   |
-| `GET /auth`                | 200                     |
-| `GET /books` sans jeton    | 401, refusé             |
-| `GET /`                    | 404, aucune route ici   |
+| Test                    | Résultat              |
+| ----------------------- | --------------------- |
+| `GET /categories`       | 200, les 4 catégories |
+| `GET /auth`             | 200                   |
+| `GET /books` sans jeton | 401, refusé           |
+| `GET /`                 | 404, aucune route ici |
 
 J'ai aussi testé avec Postman la connexion (`POST /auth/login`), puis `GET /books` avec le jeton reçu.
 
@@ -159,34 +159,28 @@ Sur `http://localhost:8081`, j'ai vu les tables `users`, `categories`, `books` e
 
 À lancer dans le dossier du projet, sur le VPS :
 
-| Besoin                             | Commande                                       |
-| ---------------------------------- | ---------------------------------------------- |
-| Voir l'état                        | `docker compose ps`                            |
-| Lire les logs de l'API             | `docker compose logs api`                      |
-| Mettre à jour l'application        | `git pull && docker compose up -d --build`     |
-| Arrêter en gardant les données     | `docker compose down`                          |
+| Besoin                         | Commande                                   |
+| ------------------------------ | ------------------------------------------ |
+| Voir l'état                    | `docker compose ps`                        |
+| Lire les logs de l'API         | `docker compose logs api`                  |
+| Mettre à jour l'application    | `git pull && docker compose up -d --build` |
+| Arrêter en gardant les données | `docker compose down`                      |
 
 **Ne pas lancer `docker compose down -v` :** cette commande supprime aussi la base de données.
 
 ## 9. Questions de compréhension
 
-**Pourquoi le port 7700 est-il publié sur `127.0.0.1` et pas sur `0.0.0.0` ?**
-Pour que l'API ne soit joignable que depuis la VM. Les requêtes extérieures doivent passer par le Nginx de la VM, qui sert de reverse proxy. Avec `0.0.0.0`, le port serait ouvert sur toutes les interfaces réseau et on pourrait contourner ce Nginx.
+**1. Pourquoi le port 7700 est-il publié sur `127.0.0.1` et pas sur `0.0.0.0` ?**
+Sur `0.0.0.0`, le port serait ouvert à tous. Avec `127.0.0.1`, il n'est accessible que depuis le serveur : il faut donc passer d'abord par Nginx, qui sert de reverse proxy.
 
-**Où sont stockées les données de PostgreSQL ? Que fait `docker compose down -v` ?**
-Elles sont dans le volume Docker `pgdata`, sur le disque du VPS, et non dans le conteneur. `docker compose down` supprime les conteneurs mais garde le volume. Avec `-v`, le volume est supprimé et les données sont perdues.
+**2. Où sont stockées les données de PostgreSQL ? Que fait `docker compose down -v` ?**
+Les données sont stockées sur le VPS, dans le volume Docker `pgdata`, qui est séparé du conteneur. `docker compose down` supprime les conteneurs mais garde le volume. Avec `-v`, le volume est supprimé aussi, donc les données sont perdues.
 
-**Si on redémarre `api`, le seed recrée-t-il les utilisateurs ?**
-Non. Le seed se relance, mais il vérifie si chaque email existe déjà en base et passe au suivant si c'est le cas. Il est idempotent : on peut le relancer sans créer de doublon.
+**3. Si on redémarre `api`, le seed recrée-t-il les utilisateurs ?**
+Non. Le seed se lance, mais il est idempotent : il vérifie d'abord si les utilisateurs existent avant de les créer.
 
-**Pourquoi préférer les migrations à `synchronize: true` en production ?**
-`synchronize` modifie automatiquement les tables pour les faire correspondre au code et peut supprimer des données, par exemple si une colonne est renommée. Les migrations sont écrites, relues, versionnées dans Git et appliquées dans un ordre connu.
+**4. Pourquoi préférer les migrations à `synchronize: true` en production ?**
+`synchronize` modifie automatiquement les tables par rapport au code et pourrait supprimer des données par erreur. Les migrations, elles, sont écrites manuellement, versionnées et appliquées dans un ordre connu.
 
-**Pourquoi `.env` n'est-il pas dans Git ? Comment l'application le reçoit-elle ?**
-Il contient des secrets, et le dépôt est public. Il est donc ignoré grâce à `.gitignore` et créé directement sur le serveur. Docker Compose lit ce fichier et transmet les valeurs au conteneur `api` sous forme de variables d'environnement.
-
-## 10. Limites et améliorations possibles
-
-- L'URL fournie est en HTTP : les mots de passe et les jetons circulent en clair. Il faudrait un domaine et un certificat HTTPS.
-- Aucune sauvegarde de la base n'est prévue.
-- Le `docker-compose.yml` ne définit pas de règle `restart` : les conteneurs ne redémarrent pas seuls après un redémarrage du serveur.
+**5. Pourquoi `.env` n'est-il pas dans Git ? Comment l'application le reçoit-elle ?**
+Le `.env` contient des secrets et ne doit donc pas être poussé sur Git (il est dans le `.gitignore`). Je l'ai créé directement sur le serveur, avant de lancer les conteneurs. Docker Compose le lit et transmet ses valeurs à l'API sous forme de variables d'environnement.
