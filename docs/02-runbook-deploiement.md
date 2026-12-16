@@ -6,13 +6,18 @@ Ce document décrit ce que j'ai fait pour déployer l'API sur le VPS et la rendr
 
 ## 1. Vue d'ensemble
 
+Voici le chemin d'une requête, du navigateur jusqu'à la base de données :
+
 ```
-Internet
-  → hôte partagé, port 8132
-  → Nginx de la VM, port 80
-  → Nginx Docker, 127.0.0.1:7700
-  → API, port 3000
-  → PostgreSQL, port 5432
+Navigateur
+   ↓  http://<IP_DU_SERVEUR>:8132
+Nginx du serveur          reçoit les requêtes d'Internet
+   ↓
+Nginx de l'application    filtre les routes autorisées
+   ↓
+API                       vérifie les droits et traite la demande
+   ↓
+PostgreSQL                stocke les données
 ```
 
 | Élément            | Valeur                                     |
@@ -174,13 +179,13 @@ Sur `http://localhost:8081`, j'ai vu les tables `users`, `categories`, `books` e
 Sur `0.0.0.0`, le port serait ouvert à tous. Avec `127.0.0.1`, il n'est accessible que depuis le serveur : il faut donc passer d'abord par Nginx, qui sert de reverse proxy.
 
 **2. Où sont stockées les données de PostgreSQL ? Que fait `docker compose down -v` ?**
-Les données sont stockées sur le VPS, dans le volume Docker `pgdata`, qui est séparé du conteneur. `docker compose down` supprime les conteneurs mais garde le volume. Avec `-v`, le volume est supprimé aussi, donc les données sont perdues.
+Les données sont stockées sur le VPS, dans le volume Docker `pgdata`, qui est séparé du conteneur. `docker compose down` supprime les conteneurs mais garde le volume. Avec `-v`, le volume est supprimé aussi.
 
 **3. Si on redémarre `api`, le seed recrée-t-il les utilisateurs ?**
 Non. Le seed se lance, mais il est idempotent : il vérifie d'abord si les utilisateurs existent avant de les créer.
 
 **4. Pourquoi préférer les migrations à `synchronize: true` en production ?**
-`synchronize` modifie automatiquement les tables par rapport au code et pourrait supprimer des données par erreur. Les migrations, elles, sont écrites manuellement, versionnées et appliquées dans un ordre connu.
+`synchronize` modifie automatiquement les tables par rapport au code et pourrait supprimer des données par erreur. Les migrations sont écrites manuellement, versionnées et appliquées dans un ordre connu.
 
 **5. Pourquoi `.env` n'est-il pas dans Git ? Comment l'application le reçoit-elle ?**
 Le `.env` contient des secrets et ne doit donc pas être poussé sur Git (il est dans le `.gitignore`). Je l'ai créé directement sur le serveur, avant de lancer les conteneurs. Docker Compose le lit et transmet ses valeurs à l'API sous forme de variables d'environnement.
