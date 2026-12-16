@@ -3,23 +3,18 @@ name: Déploiement
 on:
   push:
     branches: [main]
-  # Permet aussi de lancer le déploiement à la main depuis l'onglet Actions
   workflow_dispatch:
 
-# Un seul déploiement à la fois : le suivant attend la fin de celui en cours
 concurrency:
   group: deploy-vps
   cancel-in-progress: false
 
-# Le workflow n'a besoin d'aucun droit sur le dépôt
 permissions: {}
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      # ssh-action ne lit pas known_hosts : on en tire l'empreinte du serveur,
-      # pour vérifier qu'on se connecte bien au bon VPS
       - name: Configurer les hôtes connus
         id: ssh
         env:
@@ -35,7 +30,6 @@ jobs:
           echo "empreinte=$empreinte" >> "$GITHUB_OUTPUT"
 
       - name: Lancer deploy.sh sur le VPS
-        # v1.2.5, figée par son commit
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         with:
           host: ${{ secrets.SSH_HOST }}
